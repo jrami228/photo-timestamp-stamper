@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Photo Timestamp Stamper</title>
+<style>
+  :root {
+    --bg: #0f1419;
+    --surface: #1a2332;
+    --surface2: #243044;
+    --border: #334155;
+    --text: #e2e8f0;
+    --text-dim: #94a3b8;
+    --accent: #3b82f6;
+    --accent-hover: #2563eb;
+    --success: #22c55e;
+    --danger: #ef4444;
+    --radius: 12px;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+    min-height: 100vh;
+  }
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 1.25rem 2rem;
+  }
+  header h1 {
+    margin: 0 0 0.25rem;
+    font-size: 1.5rem;
+    font-weight: 600;
+  }
+  header p { margin: 0; color: var(--text-dim); font-size: 0.9rem; }
+  main { max-width: 1400px; margin: 0 auto; padding: 1.5rem; }
+  .upload-zone {
+    border: 2px dashed var(--border);
+    border-radius: var(--radius);
+    padding: 3rem 1.5rem;
+    text-align: center;
+    background: var(--surface);
+    cursor: pointer;
+    transition: all 0.2s;
+    margin-bottom: 1.5rem;
+  }
+  .upload-zone:hover, .upload-zone.dragover {
+    border-color: var(--accent);
+    background: var(--surface2);
+  }
+  .upload-zone input { display: none; }
+  .upload-zone .icon { font-size: 2.5rem; margin-bottom: 0.5rem; }
+  .settings {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1.25rem;
+    margin-bottom: 1.5rem;
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1rem;
+  }
+  .settings label {
+    display: flex;
+    flex-direction: column;
+    gap: 0.35rem;
+    font-size: 0.85rem;
+    color: var(--text-dim);
+  }
+  .settings select, .settings input[type="text"], .settings input[type="number"], .settings input[type="color"] {
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    padding: 0.5rem 0.65rem;
+    font-size: 0.9rem;
+  }
+  .settings input[type="color"] { height: 38px; padding: 2px; cursor: pointer; }
+  .actions {
+    display: flex;
+    gap: 0.75rem;
+    flex-wrap: wrap;
+    margin-bottom: 1.5rem;
+  }
+  button {
+    background: var(--accent);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 0.65rem 1.25rem;
+    font-size: 0.9rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background 0.15s;
+  }
+  button:hover { background: var(--accent-hover); }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  button.secondary { background: var(--surface2); color: var(--text); border: 1px solid var(--border); }
+  button.secondary:hover { background: var(--border); }
+  button.success { background: var(--success); }
+  button.success:hover { background: #16a34a; }
+  button.danger { background: var(--danger); }
+  button.danger:hover { background: #dc2626; }
+  .gallery {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 1.25rem;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    overflow: hidden;
+    position: relative;
+  }
+  .card .preview-wrap {
+    position: relative;
+    background: #000;
+    aspect-ratio: 4/3;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .card canvas, .card img.preview {
+    max-width: 100%;
+    max-height: 100%;
+    object-fit: contain;
+  }
+  .card .info {
+    padding: 0.85rem;
+    font-size: 0.85rem;
+  }
+  .card .filename {
+    font-weight: 500;
+    margin-bottom: 0.5rem;
+    word-break: break-all;
+  }
+  .card .meta-select, .card .custom-text {
+    width: 100%;
+    margin-top: 0.35rem;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    color: var(--text);
+    padding: 0.4rem 0.5rem;
+    font-size: 0.8rem;
+  }
+  .card .status { color: var(--text-dim); font-size: 0.75rem; margin-top: 0.4rem; }
+  .status.ok { color: var(--success); }
+  .status.warn { color: #f59e0b; }
+  .card .delete-btn {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    background: rgba(239, 68, 68, 0.9);
+    color: white;
+    border: none;
+    border-radius: 6px;
+    padding: 0.25rem 0.5rem;
+    font-size: 0.75rem;
+    cursor: pointer;
+    z-index: 2;
+  }
+  .card .delete-btn:hover { background: #dc2626; }
+  .progress {
+    margin: 1rem 0;
+    height: 6px;
+    background: var(--surface2);
+    border-radius: 3px;
+    overflow: hidden;
+    display: none;
+  }
+  .progress-bar {
+    height: 100%;
+    background: var(--accent);
+    width: 0%;
+    transition: width 0.2s;
+  }
+  .empty { text-align: center; color: var(--text-dim); padding: 3rem; }
+  .toast {
+    position: fixed;
+    bottom: 1.5rem;
+    right: 1.5rem;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.75rem 1rem;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+    display: none;
+    z-index: 100;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Photo Timestamp Stamper</h1>
+  <p>Bulk upload photos, stamp the capture date/time from EXIF metadata (custom text appears above the timestamp when provided), preview, delete unwanted photos, and download as a ZIP.</p>
+</header>
+<main>
+  <div class="upload-zone" id="uploadZone">
+    <div class="icon">📷</div>
+    <div><strong>Drop photos here</strong> or click to browse</div>
+    <div style="font-size:0.85rem;color:var(--text-dim);margin-top:0.35rem;">JPEG, PNG, WebP, HEIC* supported · Multiple files OK</div>
+    <input type="file" id="fileInput" accept="image/*" multiple>
+  </div>
+
+  <div class="settings">
+    <label>Default metadata field
+      <select id="defaultTag">
+        <option value="DateTimeOriginal">DateTimeOriginal (preferred)</option>
+        <option value="DateTimeDigitized">DateTimeDigitized</option>
+        <option value="DateTime">DateTime</option>
+        <option value="CreateDate">CreateDate</option>
+        <option value="custom">Custom text only</option>
+      </select>
+    </label>
+    <label>Date format
+      <select id="dateFormat">
+        <option value="YYYY-MM-DD HH:mm">2024-12-04 14:30</option>
+        <option value="MM/DD/YYYY HH:mm">12/04/2024 14:30</option>
+        <option value="DD/MM/YYYY HH:mm">04/12/2024 14:30</option>
+        <option value="YYYY-MM-DD">2024-12-04</option>
+        <option value="MMM D, YYYY h:mm A">Dec 4, 2024 2:30 PM</option>
+      </select>
+    </label>
+    <label>Stamp font size (px)
+      <input type="number" id="fontSize" value="28" min="12" max="80">
+    </label>
+    <label>Text color
+      <input type="color" id="textColor" value="#ffffff">
+    </label>
+    <label>Shadow / outline
+      <select id="shadowStyle">
+        <option value="heavy">Heavy black outline</option>
+        <option value="medium">Medium shadow</option>
+        <option value="light">Light shadow</option>
+        <option value="none">None</option>
+      </select>
+    </label>
+    <label>Bottom-right padding (px)
+      <input type="number" id="padding" value="24" min="4" max="120">
+    </label>
+  </div>
+
+  <div class="actions">
+    <button id="applyAllBtn" disabled>Apply settings to all</button>
+    <button id="numberPhotosBtn" class="secondary" disabled>Add Photo # to all</button>
+    <button id="downloadZipBtn" class="success" disabled>Download all as ZIP</button>
+    <button id="clearBtn" class="secondary" disabled>Clear all</button>
+  </div>
+  <div class="progress" id="progress"><div class="progress-bar" id="progressBar"></div></div>
+  <div id="gallery" class="gallery"></div>
+  <div class="empty" id="emptyState">No photos loaded yet. Upload some to get started.</div>
+</main>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/exif-js/2.3.0/exif.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const uploadZone = $('uploadZone');
+const fileInput = $('fileInput');
+const gallery = $('gallery');
+const emptyState = $('emptyState');
+const applyAllBtn = $('applyAllBtn');
+const numberPhotosBtn = $('numberPhotosBtn');
+const downloadZipBtn = $('downloadZipBtn');
+const clearBtn = $('clearBtn');
+const progress = $('progress');
+const progressBar = $('progressBar');
+const toast = $('toast');
+
+let photos = []; // { file, name, url, img, exif, availableTags, selectedTag, customText, status }
+
+const DATE_TAGS = ['DateTimeOriginal','DateTimeDigitized','DateTime','CreateDate','ModifyDate'];
+
+function showToast(msg, ms = 2800) {
+  toast.textContent = msg;
+  toast.style.display = 'block';
+  setTimeout(() => toast.style.display = 'none', ms);
+}
+
+function formatDate(raw, fmt) {
+  if (!raw) return '';
+  const m = String(raw).match(/(\d{4}):(\d{2}):(\d{2})\s+(\d{2}):(\d{2})(?::(\d{2}))?/);
+  if (!m) return raw;
+  const [_, y, mo, d, h, mi] = m;
+  const date = new Date(+y, +mo - 1, +d, +h, +mi);
+  if (isNaN(date)) return raw;
+  const months = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  switch (fmt) {
+    case 'YYYY-MM-DD HH:mm': return `${y}-${mo}-${d} ${h}:${mi}`;
+    case 'MM/DD/YYYY HH:mm': return `${mo}/${d}/${y} ${h}:${mi}`;
+    case 'DD/MM/YYYY HH:mm': return `${d}/${mo}/${y} ${h}:${mi}`;
+    case 'YYYY-MM-DD': return `${y}-${mo}-${d}`;
+    case 'MMM D, YYYY h:mm A': {
+      let hour = +h;
+      const ampm = hour >= 12 ? 'PM' : 'AM';
+      hour = hour % 12 || 12;
+      return `${months[+mo-1]} ${+d}, ${y} ${hour}:${mi} ${ampm}`;
+    }
+    default: return `${y}-${mo}-${d} ${h}:${mi}`;
+  }
+}
+
+function getTimestamp(photo) {
+  if (photo.selectedTag === 'custom' || !photo.selectedTag) return '';
+  const raw = photo.exif && photo.exif[photo.selectedTag];
+  if (!raw) return '';
+  return formatDate(raw, $('dateFormat').value);
+}
+
+function getStampLines(photo) {
+  const lines = [];
+  const custom = (photo.customText || '').trim();
+  if (custom) lines.push(custom);
+  const ts = getTimestamp(photo);
+  if (ts) lines.push(ts);
+  return lines;
+}
+
+function getStampDisplay(photo) {
+  return getStampLines(photo).join(' · ') || '';
+}
+
+function drawStamp(ctx, canvas, lines) {
+  if (!lines || !lines.length) return;
+  const size = +$('fontSize').value || 28;
+  const color = $('textColor').value;
+  const shadow = $('shadowStyle').value;
+  const pad = +$('padding').value || 24;
+  const lineHeight = size * 1.25;
+  ctx.save();
+  ctx.font = `bold ${size}px system-ui, sans-serif`;
+  ctx.textAlign = 'right';
+  ctx.textBaseline = 'bottom';
+  const x = canvas.width - pad;
+  // Draw from bottom up so the last line sits at the bottom
+  for (let i = lines.length - 1; i >= 0; i--) {
+    const y = canvas.height - pad - (lines.length - 1 - i) * lineHeight;
+    const text = lines[i];
+    if (shadow === 'heavy') {
+      ctx.strokeStyle = '#000';
+      ctx.lineWidth = Math.max(3, size / 8);
+      ctx.strokeText(text, x, y);
+    } else if (shadow === 'medium') {
+      ctx.shadowColor = 'rgba(0,0,0,0.8)';
+      ctx.shadowBlur = 6;
+      ctx.shadowOffsetX = 1;
+      ctx.shadowOffsetY = 1;
+    } else if (shadow === 'light') {
+      ctx.shadowColor = 'rgba(0,0,0,0.6)';
+      ctx.shadowBlur = 4;
+    }
+    ctx.fillStyle = color;
+    ctx.fillText(text, x, y);
+    // reset shadow for next line if needed
+    if (shadow !== 'heavy') {
+      ctx.shadowColor = 'transparent';
+      ctx.shadowBlur = 0;
+    }
+  }
+  ctx.restore();
+}
+
+async function loadImage(file) {
+  return new Promise((resolve, reject) => {
+    const url = URL.createObjectURL(file);
+    const img = new Image();
+    img.onload = () => resolve({ img, url });
+    img.onerror = reject;
+    img.src = url;
+  });
+}
+
+function extractExif(img) {
+  return new Promise(resolve => {
+    EXIF.getData(img, function() {
+      const data = EXIF.getAllTags(this);
+      const available = [];
+      DATE_TAGS.forEach(tag => {
+        if (data[tag]) available.push(tag);
+      });
+      Object.keys(data).forEach(k => {
+        if (/date|time/i.test(k) && data[k] && !available.includes(k)) available.push(k);
+      });
+      resolve({ data, available });
+    });
+  });
+}
+
+function createPreviewCanvas(img, lines) {
+  const maxW = 600;
+  const scale = Math.min(1, maxW / img.naturalWidth);
+  const w = Math.round(img.naturalWidth * scale);
+  const h = Math.round(img.naturalHeight * scale);
+  const canvas = document.createElement('canvas');
+  canvas.width = w;
+  canvas.height = h;
+  const ctx = canvas.getContext('2d');
+  ctx.drawImage(img, 0, 0, w, h);
+  drawStamp(ctx, canvas, lines);
+  return canvas;
+}
+
+function renumberPhotoLabels() {
+  photos.forEach((p, i) => {
+    const n = i + 1;
+    const text = p.customText || '';
+    const m = text.match(/^(Photo\s+\d+\s*)(.*)$/i);
+    if (m) {
+      const rest = m[2].trimStart();
+      p.customText = `Photo ${n}` + (rest ? ' ' + rest : '');
+    }
+  });
+}
+
+function addPhotoNumbers() {
+  photos.forEach((p, i) => {
+    const n = i + 1;
+    let rest = (p.customText || '').replace(/^(Photo\s+\d+\s*)/i, '').trimStart();
+    p.customText = `Photo ${n}` + (rest ? ' ' + rest : '');
+  });
+  renderGallery();
+  showToast('Added sequential Photo # labels');
+}
+
+function deletePhoto(index) {
+  const photo = photos[index];
+  if (photo && photo.url) URL.revokeObjectURL(photo.url);
+  photos.splice(index, 1);
+  renumberPhotoLabels();
+  renderGallery();
+  showToast('Photo removed');
+}
+
+function renderCard(photo, index) {
+  const card = document.createElement('div');
+  card.className = 'card';
+  card.dataset.index = index;
+
+  const delBtn = document.createElement('button');
+  delBtn.className = 'delete-btn';
+  delBtn.textContent = 'Delete';
+  delBtn.onclick = (e) => {
+    e.stopPropagation();
+    deletePhoto(index);
+  };
+  card.appendChild(delBtn);
+
+  const wrap = document.createElement('div');
+  wrap.className = 'preview-wrap';
+  const canvas = document.createElement('canvas');
+  wrap.appendChild(canvas);
+  card.appendChild(wrap);
+
+  const info = document.createElement('div');
+  info.className = 'info';
+  info.innerHTML = `<div class="filename">${photo.name}</div>`;
+
+  const select = document.createElement('select');
+  select.className = 'meta-select';
+  const defaultTag = $('defaultTag').value;
+  const opts = ['(auto / default)'];
+  (photo.availableTags || []).forEach(t => opts.push(t));
+  opts.push('custom');
+  opts.forEach(o => {
+    const op = document.createElement('option');
+    op.value = o === '(auto / default)' ? defaultTag : o;
+    op.textContent = o;
+    if (photo.selectedTag === op.value || (!photo.selectedTag && o === '(auto / default)')) op.selected = true;
+    select.appendChild(op);
+  });
+  select.onchange = () => {
+    photo.selectedTag = select.value === defaultTag && select.options[select.selectedIndex].textContent.startsWith('(auto') ? defaultTag : select.value;
+    if (select.value === 'custom') photo.selectedTag = 'custom';
+    updatePreview(photo, card);
+  };
+  info.appendChild(select);
+
+  const custom = document.createElement('input');
+  custom.type = 'text';
+  custom.className = 'custom-text';
+  custom.placeholder = 'Custom text (appears above timestamp; blank = ignored)';
+  custom.value = photo.customText || '';
+  custom.oninput = () => {
+    photo.customText = custom.value;
+    updatePreview(photo, card);
+  };
+  info.appendChild(custom);
+
+  const status = document.createElement('div');
+  status.className = 'status';
+  info.appendChild(status);
+
+  card.appendChild(info);
+  return card;
+}
+
+function updatePreview(photo, card) {
+  const lines = getStampLines(photo);
+  const wrap = card.querySelector('.preview-wrap');
+  const old = wrap.querySelector('canvas');
+  const canvas = createPreviewCanvas(photo.img, lines);
+  if (old) wrap.replaceChild(canvas, old);
+  else wrap.appendChild(canvas);
+  photo.previewCanvas = canvas;
+  const statusEl = card.querySelector('.status');
+  if (statusEl) {
+    const display = getStampDisplay(photo);
+    statusEl.textContent = display ? `Stamp: ${display}` : 'No stamp text';
+    statusEl.className = 'status ' + (display ? 'ok' : 'warn');
+  }
+}
+
+async function addFiles(fileList) {
+  const files = Array.from(fileList).filter(f => f.type.startsWith('image/'));
+  if (!files.length) return showToast('No image files selected');
+  progress.style.display = 'block';
+  for (let i = 0; i < files.length; i++) {
+    const file = files[i];
+    progressBar.style.width = ((i / files.length) * 100) + '%';
+    try {
+      const { img, url } = await loadImage(file);
+      const { data, available } = await extractExif(img);
+      const defaultTag = $('defaultTag').value;
+      let selected = defaultTag;
+      let hasDate = !!(data && data[defaultTag]);
+      if (!hasDate && available.length) {
+        selected = available[0];
+        hasDate = true;
+      }
+      const photo = {
+        file, name: file.name, url, img,
+        exif: data,
+        availableTags: available,
+        selectedTag: selected,
+        customText: '',
+        hasDate,
+        status: hasDate ? `Found: ${selected}` : 'No date metadata — enter custom text'
+      };
+      photos.push(photo);
+    } catch (e) {
+      console.error(e);
+      showToast(`Failed to load ${file.name}`);
+    }
+  }
+  progressBar.style.width = '100%';
+  setTimeout(() => { progress.style.display = 'none'; progressBar.style.width = '0%'; }, 400);
+  renderGallery();
+  showToast(`Loaded ${files.length} photo(s)`);
+}
+
+function renderGallery() {
+  gallery.innerHTML = '';
+  const hasPhotos = photos.length > 0;
+  emptyState.style.display = hasPhotos ? 'none' : 'block';
+  applyAllBtn.disabled = numberPhotosBtn.disabled = downloadZipBtn.disabled = clearBtn.disabled = !hasPhotos;
+  photos.forEach((p, i) => {
+    const card = renderCard(p, i);
+    gallery.appendChild(card);
+    updatePreview(p, card);
+  });
+}
+
+function applySettingsToAll() {
+  const defaultTag = $('defaultTag').value;
+  photos.forEach(p => {
+    if (defaultTag === 'custom') {
+      p.selectedTag = 'custom';
+    } else if (p.exif && p.exif[defaultTag]) {
+      p.selectedTag = defaultTag;
+    } else if (p.availableTags && p.availableTags.length) {
+      p.selectedTag = p.availableTags[0];
+    }
+  });
+  renderGallery();
+  showToast('Settings applied to all photos');
+}
+
+async function exportOne(photo) {
+  return new Promise(resolve => {
+    const canvas = document.createElement('canvas');
+    canvas.width = photo.img.naturalWidth;
+    canvas.height = photo.img.naturalHeight;
+    const ctx = canvas.getContext('2d');
+    ctx.drawImage(photo.img, 0, 0);
+    const lines = getStampLines(photo);
+    drawStamp(ctx, canvas, lines);
+    const type = photo.file.type || 'image/jpeg';
+    const quality = type === 'image/jpeg' ? 0.92 : undefined;
+    canvas.toBlob(blob => {
+      resolve({ blob, name: photo.name });
+    }, type, quality);
+  });
+}
+
+async function downloadZip() {
+  if (!photos.length) return;
+  downloadZipBtn.disabled = true;
+  downloadZipBtn.textContent = 'Processing…';
+  progress.style.display = 'block';
+  const zip = new JSZip();
+  for (let i = 0; i < photos.length; i++) {
+    progressBar.style.width = ((i / photos.length) * 100) + '%';
+    const { blob, name } = await exportOne(photos[i]);
+    if (blob) zip.file(name, blob);
+  }
+  progressBar.style.width = '100%';
+  const content = await zip.generateAsync({ type: 'blob' });
+  saveAs(content, `timestamped-photos-${Date.now()}.zip`);
+  progress.style.display = 'none';
+  progressBar.style.width = '0%';
+  downloadZipBtn.disabled = false;
+  downloadZipBtn.textContent = 'Download all as ZIP';
+  showToast('ZIP download started');
+}
+
+// Events
+uploadZone.onclick = () => fileInput.click();
+fileInput.onchange = e => { addFiles(e.target.files); e.target.value = ''; };
+['dragenter','dragover'].forEach(ev => {
+  uploadZone.addEventListener(ev, e => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+});
+['dragleave','drop'].forEach(ev => {
+  uploadZone.addEventListener(ev, e => { e.preventDefault(); uploadZone.classList.remove('dragover'); });
+});
+uploadZone.addEventListener('drop', e => {
+  e.preventDefault();
+  addFiles(e.dataTransfer.files);
+});
+
+applyAllBtn.onclick = applySettingsToAll;
+numberPhotosBtn.onclick = addPhotoNumbers;
+downloadZipBtn.onclick = downloadZip;
+clearBtn.onclick = () => {
+  photos.forEach(p => p.url && URL.revokeObjectURL(p.url));
+  photos = [];
+  renderGallery();
+  showToast('Cleared');
+};
+
+// Re-render previews when global settings change
+['fontSize','textColor','shadowStyle','padding','dateFormat'].forEach(id => {
+  $(id).addEventListener('change', () => {
+    if (photos.length) renderGallery();
+  });
+});
+$('defaultTag').addEventListener('change', () => {
+  if (photos.length) applySettingsToAll();
+});
+
+renderGallery();
+</script>
+</body>
+</html>
